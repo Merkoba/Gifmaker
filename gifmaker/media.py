@@ -604,11 +604,13 @@ def append_frames(frames: List[Image.Image], mode: str) -> Image.Image:
 
 def sanitize_text(line: str, font) -> str:
     line = html.unescape(line)
+
     replacements = {
         "’": "'", "‘": "'", "“": '"', "”": '"',
         "—": "-", "–": "-", "…": "...", "´": "'",
         "\xa0": " ", "\r": "", "\u200b": "",
     }
+
     for k, v in replacements.items():
         line = line.replace(k, v)
 
@@ -620,6 +622,7 @@ def sanitize_text(line: str, font) -> str:
         pass
 
     clean_chars = []
+
     for char in line:
         if char in "\n\t ":
             clean_chars.append(char)
@@ -628,6 +631,7 @@ def sanitize_text(line: str, font) -> str:
             if hasattr(font, "getbbox"):
                 if font.getbbox(char) is None:
                     continue
+
             clean_chars.append(char)
         except Exception:
             continue
