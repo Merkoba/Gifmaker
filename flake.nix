@@ -36,7 +36,6 @@
               pillow
               numpy
               webcolors
-              gitpython
             ];
 
             # Skips testing phase since no tests are defined in setup.py

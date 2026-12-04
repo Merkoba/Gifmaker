@@ -6,7 +6,7 @@ import string
 import colorsys
 from pathlib import Path
 from datetime import datetime
-from typing import Dict, Union, Tuple
+from typing import Any, Dict, Union, Tuple
 
 # Libraries
 import webcolors  # type: ignore
@@ -34,7 +34,7 @@ def exit(message: str) -> None:
     sys.exit(1)
 
 
-def read_toml(path: Path) -> Union[Dict[str, str], None]:
+def read_toml(path: Path) -> Union[Dict[str, Any], None]:
     import tomllib
 
     if (not path.exists()) or (not path.is_file()):
@@ -42,7 +42,8 @@ def read_toml(path: Path) -> Union[Dict[str, str], None]:
         return None
 
     try:
-        return tomllib.load(open(path, "rb"))
+        with open(path, "rb") as file:
+            return tomllib.load(file)
     except Exception as e:
         msg(f"Error: {e}")
         exit("Failed to read TOML file")
@@ -85,10 +86,13 @@ def dark_contrast(color: Tuple[int, int, int]) -> Tuple[int, int, int]:
 
 
 def random_digit(allow_zero: bool) -> int:
+    from .config import config
+    rng = config.Internal.random_words or random
+
     if allow_zero:
-        return random.randint(0, 9)
+        return rng.randint(0, 9)
     else:
-        return random.randint(1, 9)
+        return rng.randint(1, 9)
 
 
 def get_date(fmt: str) -> str:

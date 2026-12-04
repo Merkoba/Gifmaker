@@ -40,6 +40,12 @@ def get_frames() -> List[Image.Image]:
         max_frames = reader.count_frames()
         mode = "video"
 
+    if max_frames <= 0:
+        if mode == "video":
+            reader.close()
+
+        return frames
+
     num_frames = max_frames if config.remake else config.frames
     order = "normal" if (config.remake or config.framelist) else config.order
     framelist = config.framelist if config.framelist else range(max_frames)
@@ -50,11 +56,12 @@ def get_frames() -> List[Image.Image]:
         if order == "normal":
             index = framelist[current]
         elif order == "random":
+            assert isinstance(config.Internal.random_frames, random.Random)
+
             if config.frameopts:
-                index = random.choice(config.frameopts)
+                index = config.Internal.random_frames.choice(config.frameopts)
             else:
-                assert isinstance(config.Internal.random_frames, random.Random)
-                index = config.Internal.random_frames.randint(0, len(framelist))
+                index = config.Internal.random_frames.randint(0, len(framelist) - 1)
 
         try:
             if mode == "image":
@@ -110,10 +117,10 @@ def ensure_contrast(fontcolor, bgcolor):
 
 def draw_text(frame: Image.Image, line: str) -> Image.Image:
     draw = ImageDraw.Draw(frame, "RGBA")
-    font = config.get_font()
-    line = sanitize_text(line, font)
 
     try:
+        font = config.get_font()
+        line = sanitize_text(line, font)
         data = get_text_data(frame, line, font)
     except Exception:
         font = ImageFont.load_default()
@@ -131,9 +138,14 @@ def draw_text(frame: Image.Image, line: str) -> Image.Image:
 
     if get_colors:
         fontcolor = config.get_color("fontcolor")
-        bgcolor = config.get_color("bgcolor")
-        ocolor = config.get_color("outline")
-        fontcolor, bgcolor = ensure_contrast(fontcolor, bgcolor)
+        bgcolor = config.get_color("bgcolor") if config.bgcolor else None
+
+        # Only enforce font/background contrast when a background box is actually enabled
+        if bgcolor is not None:
+            fontcolor, bgcolor = ensure_contrast(fontcolor, bgcolor)
+            config.Internal.last_fontcolor = fontcolor
+
+        ocolor = config.get_color("outline") if config.outline else None
     else:
         fontcolor = config.Internal.last_colors[0]
         bgcolor = config.Internal.last_colors[1]
@@ -155,12 +167,12 @@ def draw_text(frame: Image.Image, line: str) -> Image.Image:
     if not config.descender:
         max_y_p -= data["descender"]
 
-    if config.bgcolor:
+    if config.bgcolor and (bgcolor is not None):
         alpha = utils.add_alpha(bgcolor, config.opacity)
         rect_pos = (min_x_p, min_y_p), (max_x_p, max_y_p)
         draw.rounded_rectangle(rect_pos, fill=alpha, radius=config.radius)
 
-    if config.outline:
+    if config.outline and (ocolor is not None):
         owidth = config.outlinewidth
         owidth = utils.divisible(owidth, 2)
         halfwidth = owidth / 2
@@ -240,14 +252,11 @@ def get_text_data(
         ascender = 0
 
     descender_bbox = None
+
     try:
         descender_bbox = font.getbbox(line.split("\n")[-1], anchor="ls")
-    except TypeError:
-        try:
-            descender_bbox = font.getbbox(line.split("\n")[-1])
-        except Exception:
-            pass
     except Exception:
+        # Bitmap/default fonts don't support anchor="ls"; fall back to 0 rather than full line height
         pass
 
     if descender_bbox is not None:
@@ -283,9 +292,8 @@ def get_text_data(
     else:
         # Center Vertical
         if not config.descender:
-            text_y = (
-                height - b_bottom + descender - ascender - (config.padding / 2)
-            ) // 2
+            pad_offset = (config.padding // 2) if (config.bgcolor or config.outline) else 0
+            text_y = (height - b_bottom + descender - ascender - pad_offset) // 2
         else:
             text_y = (height - b_bottom - ascender) // 2
 
@@ -315,7 +323,7 @@ def word_frames(frames: List[Image.Image]) -> List[Image.Image]:
 
     for i, frame in enumerate(frames):
         if config.fillgen:
-            line = words.generate(config.words[0], False)[0]
+            line = config.wrap_line(words.generate(config.words[0], False)[0])
         else:
             index = i
 
@@ -371,8 +379,18 @@ def resize_frames(frames: List[Image.Image]) -> List[Image.Image]:
 
 def render(frames: List[Image.Image]) -> Union[Path, None]:
     assert isinstance(config.output, Path)
+    valid_formats = {"gif", "webm", "mp4", "jpg", "jpeg", "png"}
     ext = utils.get_extension(config.output)
-    fmt = ext if ext else config.format
+    is_dir = config.output.is_dir() or (not ext)
+
+    if (not is_dir) and (ext not in valid_formats):
+        utils.exit(f"Invalid format '{ext}' (use gif, webm, mp4, jpg, or png)")
+        return None
+
+    fmt = config.format if is_dir else ext
+
+    if fmt == "jpeg":
+        fmt = "jpg"
 
     if config.vertical or config.horizontal:
         if fmt not in ["jpg", "png"]:
@@ -380,18 +398,22 @@ def render(frames: List[Image.Image]) -> Union[Path, None]:
 
     def makedir(path: Path) -> None:
         try:
-            path.mkdir(parents=False, exist_ok=True)
+            path.mkdir(parents=True, exist_ok=True)
         except BaseException:
             utils.exit("Failed to make output directory")
             return
 
-    if ext:
+    if not is_dir:
         makedir(config.output.parent)
         output = config.output
+
+        # Ensure file extension matches forced static image format for --vertical/--horizontal
+        if (config.vertical or config.horizontal) and (ext not in ["jpg", "jpeg", "png"]):
+            output = output.with_suffix(f".{fmt}")
     else:
         makedir(config.output)
         rand = utils.random_string()
-        file_name = f"{rand}.{config.format}"
+        file_name = f"{rand}.{fmt}"
         output = Path(config.output, file_name)
 
     if config.vertical:
@@ -414,7 +436,8 @@ def render(frames: List[Image.Image]) -> Union[Path, None]:
         frame = to_array(frame)
         imageio.imsave(output, frame, format="JPEG")
     elif fmt == "mp4" or fmt == "webm":
-        frames = to_array_all(frames)
+        rgb_frames = [frame.convert("RGB") for frame in frames]
+        frames = to_array_all(rgb_frames)
         fps = 1000 / config.delay
 
         if fmt == "mp4":
@@ -443,7 +466,8 @@ def apply_filters(frames: List[Image.Image]) -> List[Image.Image]:
 
     min_hue = 1
     max_hue = 8
-    hue_step = 20
+    # Pillow HSV hue spans 0-255; 28*8=224 gives 8 evenly spaced shifts around the wheel
+    hue_step = 28
 
     hue_filters = [f"hue{i}" for i in range(min_hue, max_hue + 1)]
     all_filters = hue_filters + ["gray", "blur", "invert", "none"]
@@ -478,15 +502,14 @@ def apply_filters(frames: List[Image.Image]) -> List[Image.Image]:
     def change_hue(frame: Image.Image, n: int) -> Image.Image:
         hsv = frame.convert("HSV")
         h, s, v = hsv.split()
-        h = h.point(lambda i: (i + hue_step * n) % 180)
-        new_frame = Image.merge("HSV", (h, s, v))
+        h = h.point(lambda i: (i + hue_step * n) % 256)
+        rgb_frame = Image.merge("HSV", (h, s, v)).convert("RGB")
 
         if frame.mode in ["RGBA", "LA"]:
-            new_frame = Image.merge("RGBA", (new_frame.split() + (frame.split()[3],)))
-        else:
-            new_frame = new_frame.convert("RGB")
+            alpha = frame.getchannel("A")
+            return Image.merge("RGBA", (*rgb_frame.split(), alpha))
 
-        return new_frame
+        return rgb_frame
 
     get_filters()
     filtr = config.filter
@@ -495,9 +518,9 @@ def apply_filters(frames: List[Image.Image]) -> List[Image.Image]:
         if config.filter == "random" or config.filter == "anyhue":
             filtr = random_filter()
 
-    for frame in frames:
+    for i, frame in enumerate(frames):
         if config.filterlist:
-            filtr = config.filterlist.pop(0)
+            filtr = config.filterlist[i] if i < len(config.filterlist) else config.filterlist[-1]
         elif config.filter == "random2" or config.filter == "anyhue2":
             filtr = random_filter()
 
@@ -512,16 +535,22 @@ def apply_filters(frames: List[Image.Image]) -> List[Image.Image]:
         if new_frame is None:
             if filtr in ["gray", "grey"]:
                 if frame.mode in ["RGBA", "LA"]:
-                    r, g, b, a = frame.split()
+                    alpha = frame.getchannel("A")
                     gray_img = ImageOps.grayscale(frame.convert("RGB"))
                     rgb_gray = ImageOps.colorize(gray_img, "black", "white")
-                    new_frame = Image.merge("RGBA", (rgb_gray.split() + (a,)))
+                    new_frame = Image.merge("RGBA", (*rgb_gray.split(), alpha))
                 else:
                     new_frame = ImageOps.colorize(frame.convert("L"), "black", "white")
             elif filtr == "blur":
                 new_frame = frame.filter(ImageFilter.BLUR)
             elif filtr == "invert":
-                new_frame = ImageOps.invert(frame.convert("RGB"))
+                inv_rgb = ImageOps.invert(frame.convert("RGB"))
+
+                if frame.mode in ["RGBA", "LA"]:
+                    alpha = frame.getchannel("A")
+                    new_frame = Image.merge("RGBA", (*inv_rgb.split(), alpha))
+                else:
+                    new_frame = inv_rgb
             else:
                 new_frame = frame
 
@@ -544,15 +573,35 @@ def count_frames() -> None:
 
 
 def rgb_or_rgba(array: npt.NDArray[np.float64]) -> str:
-    if array.shape[2] == 4:
+    if array.ndim == 2:
+        return "L"
+
+    channels = array.shape[2]
+
+    if channels == 4:
         return "RGBA"
+    elif channels == 2:
+        return "LA"
+    elif channels == 1:
+        return "L"
     else:
         return "RGB"
 
 
 def to_pillow(array: npt.NDArray[np.float64]) -> Image.Image:
+    # Normalize 1-channel/grayscale/LA arrays into RGB or RGBA for consistent downstream handling
+    if (array.ndim == 3) and (array.shape[2] == 1):
+        array = array[:, :, 0]
+
     mode = rgb_or_rgba(array)
-    return Image.fromarray(array, mode=mode)
+    img = Image.fromarray(array, mode=mode)
+
+    if mode == "L":
+        return img.convert("RGB")
+    elif mode == "LA":
+        return img.convert("RGBA")
+
+    return img
 
 
 def to_array(frame: Image.Image) -> npt.NDArray[np.float64]:

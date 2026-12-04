@@ -17,6 +17,10 @@ def process_words() -> None:
     check_generators()
     check_repeat()
 
+    # Wrap only after directives expand so placeholders aren't split and expanded text wraps properly
+    if not config.nowrap:
+        config.wrap_text("words")
+
 
 def check_generators() -> None:
     if not config.words:
@@ -67,7 +71,7 @@ def generate(line: str, multiple: bool = True) -> List[str]:
             num2 = int(match["number2"])
 
         if (num1 is not None) and (num2 is not None):
-            if num1 >= num2:
+            if num1 > num2:
                 return ""
 
             assert isinstance(config.Internal.random_words, random.Random)
@@ -83,12 +87,12 @@ def generate(line: str, multiple: bool = True) -> List[str]:
         return str(config.Internal.wordcount)
 
     def replace_date(match: re.Match[Any]) -> str:
-        fmt = match["format"] or "%H:%M:%S"
+        fmt = (match["format"] or "").strip() or "%H:%M:%S"
         return utils.get_date(fmt)
 
     multi = 1
     new_lines: List[str] = []
-    pattern_multi = re.compile(r"\[\s*(?:x(?P<number>\d+))?\s*\]$", re.IGNORECASE)
+    pattern_multi = re.compile(r"\[\s*x(?P<number>\d+)\s*\]$", re.IGNORECASE)
 
     if multiple:
         match_multi = re.search(pattern_multi, line)
@@ -100,7 +104,7 @@ def generate(line: str, multiple: bool = True) -> List[str]:
     pattern_random = re.compile(r"\[\s*(?P<word>randomx?)(?:\s+(?P<number>\d+))?\s*\]", re.IGNORECASE)
     pattern_number = re.compile(r"\[\s*(?P<word>number)(?:\s+(?P<number1>-?\d+)(?:\s+(?P<number2>-?\d+))?)?\s*\]", re.IGNORECASE)
     pattern_count = re.compile(r"\[(?P<word>count)\]", re.IGNORECASE)
-    pattern_date = re.compile(r"\[\s*(?P<word>date)(?:\s+(?P<format>.*))?\s*\]", re.IGNORECASE)
+    pattern_date = re.compile(r"\[\s*(?P<word>date)(?:\s+(?P<format>[^\]]*))?\s*\]", re.IGNORECASE)
 
     for _ in range(multi):
         new_line = line
@@ -125,6 +129,9 @@ def check_repeat() -> None:
         match = re.match(pattern, line)
 
         if match:
+            if not new_lines:
+                continue
+
             num = match["number"]
             number = int(num) if num is not None else 1
             new_lines.extend([new_lines[-1]] * number)

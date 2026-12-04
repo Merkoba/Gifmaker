@@ -1,14 +1,10 @@
-<img src="media/image.jpg" width="380">
+<img src="media/image.jpg" width="380" alt="Gifmaker">
 
-This is a Python program to produce images or videos.
+# Gifmaker
 
-It extracts random (or sequential) frames from a video or image.
+A Python CLI tool for generating stylized, randomized GIFs, videos, and stitched images.
 
-It (optionally) places words somewhere on each frame.
-
-Then joins all frames into an animation or image.
-
-You can use many arguments to produce different kinds of results.
+It extracts random or sequential frames from a video, GIF, or image, optionally applies color filters, deep-fry compression, and dynamic text overlays, then stitches or renders the result as an animation, video, or static image.
 
 ---
 
@@ -16,329 +12,234 @@ You can use many arguments to produce different kinds of results.
 
 It might be useful in the realm of human verification.
 
-<img src="media/mean.gif">
+<img src="media/mean.gif" alt="Example output">
 
 And memes.
 
 ---
 
 ## Index
+
 1. [Installation](#installation)
-1. [Usage](#usage)
-1. [Arguments](#arguments)
-1. [More](#more)
+2. [Usage](#usage)
+3. [Arguments](#arguments)
+4. [Colors](#colors)
+5. [More Information](#more)
+6. [License](#license)
 
 ---
 
-<img src="media/installation.gif">
+<img src="media/installation.gif" alt="Installation">
 
 ---
 
 ## Installation <a name="installation"></a>
 
+Requires **Python 3.11+** (for `tomllib` when using `--script`).
+
 ### Using pipx
 
 ```sh
-pipx install git+this_repo_url --force
+pipx install git+https://github.com/madprops/gifmaker.git --force
 ```
 
-Now you should have the `gifmaker` command available.
+This makes the `gifmaker` command available globally.
 
----
+### Using Nix (Flake)
 
-### Manual
+Run directly without installing:
 
-Clone this repo, and get inside the directory:
+```sh
+nix run github:madprops/gifmaker -- --help
+```
 
-```shell
-git clone --depth 1 this_repo_url
+Or install into your profile:
 
+```sh
+nix profile install github:madprops/gifmaker
+```
+
+For local development, enter the dev shell from a cloned checkout:
+
+```sh
+nix develop
+```
+
+### Manual (venv)
+
+Clone the repository and enter the directory:
+
+```sh
+git clone --depth 1 https://github.com/madprops/gifmaker.git
 cd gifmaker
 ```
 
-Then create the virtual env:
+Create a virtual environment and install dependencies:
 
-```shell
+```sh
 python -m venv venv
-```
-
-Then install the dependencies:
-
-```shell
 venv/bin/pip install -r requirements.txt
 ```
 
-Or simply run `scripts/venv.sh` to create the virtual env and install the dependencies.
+Or run `scripts/venv.sh` to create the virtual environment and install dependencies in one step.
 
-There's a `scripts/test.sh` file that runs the program with some arguments to test if things are working properly.
+You can run `scripts/test.sh` to verify everything works using `scripts/test.toml`.
 
 ---
 
-<img src="media/usage.gif">
+<img src="media/usage.gif" alt="Usage">
 
 ---
 
 ## Usage <a name="usage"></a>
 
-Use the installed `gifmaker` command if you used `pipx`.
+If installed via `pipx` or Nix, run `gifmaker` directly.
 
----
+If using the manual virtual environment, run:
 
-Or run `gifmaker/main.py` using the Python in the virtual env:
-
-```shell
+```sh
 venv/bin/python -m gifmaker.main
 ```
 
-There's a `run.sh` that does this.
+Or use the included `./run.sh` helper script. Relative paths work from any directory.
 
----
+On success, `gifmaker` prints the generated output file path to `stdout` (making it easy to capture in scripts), while diagnostics and errors go to `stderr`.
 
-You can provide a video or image path using the `--input` argument.
+### Basic Examples
 
-You also need to provide an output path:
-
-```shell
-gifmaker --input /path/to/video.webm --output /tmp/gifmaker
-gifmaker --input /path/to/animated.gif --output /tmp/gifmaker
-gifmaker --input /path/to/image.png --output /tmp/gifmaker
-```
-
-`webm`, `mp4`, `gif`, `jpg`, and `png` should work, and maybe other formats.
-
-You can pass it a string of lines to use on each frame.
-
-They are separated by `;` (semicolons).
-
-```shell
-gifmaker --words "Hello Brother ; Construct Additional Pylons"
-```
-
-It will make 2 frames, one per line.
-
-If you want to use words and have some frames without them simply use more `;`.
-
----
-
-You can use random words with `[random]`:
-
-```shell
-gifmaker --words "I Like [random] and [random]"
-```
-
-It will pick random words from a list of English words.
-
-There are 4 kinds of random formats: `[random]`, `[RANDOM]`, `[Random]`, `[RanDom]`, and `[randomx]`.
-
-The replaced word will use the case of those.
-
-With `[random]` you get lower case, like `water`.
-
-With `[RANDOM]` you get all caps, like `PLANET`.
-
-With `[Random]` you get the first letter capitalized, like `The garden`.
-
-With `[RanDom]` you get title case, like `The Machine`.
-
-With `[randomx]` you get the exact item from the random list.
-
-You can specify how many random words to generate by using a number:
-
-For example `[Random 3]` might generate `Drivers Say Stories`.
-
----
-
-You can multiply random commands by using numbers like `[x2]`.
-
-For example:
-
-```shell
---words "Buy [Random] [x2]"
-```
-
-This might produce: `Buy Sink ; Buy Plane`.
-
-The multipliers need to be at the end of the line.
-
----
-
-You can also generate random numbers with `[number]`.
-
-This is a single digit from `0` to `9`.
-
-For example, `[number]` might result in `3`.
-
-You can specify the length of the number.
-
-For example, `[number 3]` might result in `128`.
-
-You can also use a number range by using two numbers.
-
-For example, `[number 0 10]` will pick a random number from `0` to `10`.
-
-```shell
---words "I rate it [number 0 10] out of 10"
-```
-
----
-
-If you want to repeat the previous line, use `[repeat]`:
-
-For example: `--words "Buy Buttcoin ; [repeat]"`.
-
-It will use that text in the first two frames.
-
-You can also provide a number to specify how many times to repeat:
-
-For example: `--words "Buy Buttcoin ; [repeat 2]"`.
-
-The line will be shown in 3 frames (the original plus the 2 repeats).
-
-A shortcut is also available: `[rep]` or `[rep 3]`.
-
----
-
-You can use linebreaks with `\n`.
-
-For example: `--words "Hello \n World"`.
-
-Will place `Hello` where a normal line would be.
-
-And then place `World` underneath it.
-
----
-
-Another way to define an empty line is using `[empty]`.
-
-For example: `hello ; world ; [empty]`.
-
-This could be useful in `wordfile` to add empty lines at the end.
-
-Else you can just add more `;` to `words`.
-
-You can also use numbers like `[empty 3]`.
-
-That would add 3 empty frames.
-
----
-
-There's also `[date]` which can be used to print dates.
-
-You can define any date format in it.
-
-For example `[date %Y-%m-%d]` would print year-month-day.
-
-You can see all format codes here: [datetime docs](https://docs.python.org/3/library/datetime.html#strftime-and-strptime-format-codes).
-
-If no format is used it defaults to `%H:%M:%S`.
-
----
-
-There's also `[count]`.
-
-The count starts at `0` and is increased on every `[count]`.
-
-For example `--words "Match: [count] ; Nothing ; Match [count]"`.
-
-It would print `Match: 1`, `Nothing`, and `Match: 2`.
-
-You might want to print the count on every frame:
-
-```shell
---words "[count]" --fillgen --frames 10
-```
-
----
-
-You can run `main.py` from anywhere in your system using its virtual env.
-
-Relative paths should work fine.
-
----
-
-If you provide an argument without flags, it will be used for `words`:
+Both `--input` (`-i`) and `--output` (`-o`) are required (unless supplied via `--script`):
 
 ```sh
-gifmaker --input image.png "What is that? ; AAAAA?"
+gifmaker --input /path/to/video.webm --output /tmp/gifmaker
+gifmaker --input /path/to/animated.gif --output /tmp/gifmaker
+gifmaker --input /path/to/image.png --output /tmp/gifmaker/out.gif
 ```
 
-It's a shortcut to avoid having to type `--words`.
+Supported input formats include `webm`, `mp4`, `gif`, `jpg`/`jpeg`, and `png` (other ffmpeg-readable video formats may also work).
+
+### Adding Words
+
+Pass frame captions with `--words`, separated by `;` (one segment per frame):
+
+```sh
+gifmaker -i image.png -o /tmp/out.gif --words "Hello Brother ; Construct Additional Pylons"
+```
+
+You can also pass words as positional arguments without typing `--words`:
+
+```sh
+gifmaker -i image.png -o /tmp/out.gif "What is that? ; AAAAA?"
+```
+
+To leave some frames without text, add extra `;` separators (or use `[empty]`). Use `\n` for line breaks and `\t` for tabs within a frame:
+
+```sh
+gifmaker -i image.png -o /tmp/out.gif "Hello \n World ; ; Goodbye"
+```
+
+> **Note:** Short examples below omit `--input` and `--output` for brevity.
+
+### Dynamic Text Directives
+
+| Directive | Description | Example |
+| --- | --- | --- |
+| `[random]` | Lowercase random word | `water` |
+| `[RANDOM]` | Uppercase random word | `PLANET` |
+| `[Random]` | Capitalized random word | `The garden` |
+| `[RanDom]` | Title-case random word | `The Machine` |
+| `[randomx]` | Exact entry from the random word list | `New York` |
+| `[Random N]` | Generate `N` random words | `[Random 3]` -> `Drivers Say Stories` |
+| `[xN]` | Repeat/expand a line template `N` times (must be at the end of the line) | `"Buy [Random] [x2]"` -> `Buy Sink ; Buy Plane` |
+| `[number]` | Single random digit (`0`–`9`) | `3` |
+| `[number N]` | Random `N`-digit number (no leading zero when `N > 1`) | `[number 3]` -> `128` |
+| `[number A B]` | Random integer between `A` and `B` inclusive (supports negatives) | `[number 0 10]` -> `7` |
+| `[repeat]` / `[rep]` | Repeat the previous generated line (`[repeat N]` / `[rep N]` for `N` extra frames) | `"Buy Buttcoin ; [rep 2]"` (3 total frames) |
+| `[empty]` | Insert an empty frame (`[empty N]` for `N` empty frames) | `"hello ; world ; [empty 2]"` |
+| `[date]` | Current time formatted with `%H:%M:%S`, or custom [strftime format](https://docs.python.org/3/library/datetime.html#strftime-and-strptime-format-codes) | `[date %Y-%m-%d]` |
+| `[count]` | Auto-incrementing counter starting from `1` on first use | `"Match: [count] ; Nothing ; Match: [count]"` |
+
+Example combining `--fillgen` and `[count]` to generate a fresh line on every frame:
+
+```sh
+gifmaker -i video.webm -o /tmp/gifmaker --words "[count]: [Random]" --fillgen --frames 10
+```
+
+### Full Example
+
+```sh
+gifmaker \
+  --input /videos/stuff.webm \
+  --output stuff/videos \
+  --format mp4 \
+  --width 600 \
+  --delay 300 \
+  --fontsize 18 \
+  --bgcolor 0,0,0 \
+  --words "I want to eat ;; [Random] ; [repeat 2] ;"
+```
 
 ---
 
-Here's a fuller example:
-
-```shell
-gifmaker --input /videos/stuff.webm --fontsize 18 --delay 300 --width 600 --words "I want to eat ;; [Random] ; [repeat 2] ;" --format mp4 --bgcolor 0,0,0 --output stuff/videos
-```
-
----
-
-<img src="media/arguments.gif">
+<img src="media/arguments.gif" alt="Arguments">
 
 ---
 
 ## Arguments <a name="arguments"></a>
 
-You can use arguments like: `--delay 350 --width 500 --order normal`.
+Flags accept `--name` and `-name` forms (e.g., `--delay 350` or `-delay 350`), and hyphenated options also accept dashless forms where applicable (e.g., `--wordcolormode`).
 
-These modify how the file is going to be generated.
+### Input & Output
 
----
+> **input** / **-i** (Type: `str` | Default: `None`)
 
-> **input** (Type: str | Default: None)
+Path to a source video or image (`webm`, `mp4`, `gif`, `jpg`/`jpeg`, `png`, etc.). Required.
 
-Path to a video or image to use as the source of the frames.
+> **output** / **-o** (Type: `str` | Default: `None`)
 
-`webm`, `mp4`, `gif`, and even `jpg` or `png` should work.
+Destination path. Required.
+- If given a **directory** (e.g., `stuff/videos`), saves with a random filename using the `--format` extension.
+- If given a **file path** (e.g., `stuff/videos/cat.gif`), deduces the output format from the file extension (`gif`, `webm`, `mp4`, `jpg`, or `png`).
 
-For example: `--input stuff/cow.webm`.
+> **format** (Type: `str` | Default: `"gif"`)
 
-`-i` is a shorter alias for this.
+Output format when `--output` is a directory: `gif`, `webm`, `mp4`, `jpg`, or `png`.
 
----
+> **loop** (Type: `int` | Default: `0`)
 
-> **output** (Type: str | Default: None)
+Loop behavior for GIF output:
+- `-1` = Play once (no loop)
+- `0` = Loop infinitely
+- `1+` = Specific number of loops
 
-Directory path to save the generated file.
+> **vertical** (Type: `flag` | Default: `False`)
 
-For example: `stuff/videos`.
+Stack all selected frames vertically into a single static image. Forces output format to `png` unless `jpg` or `png` is specified.
 
-It will use a random file name.
+> **horizontal** (Type: `flag` | Default: `False`)
 
-Using `gif`, `webm`, `mp4`, `jpg`, or `png` depending on the `format` argument.
+Stitch all selected frames horizontally into a single static image. Forces output format to `png` unless `jpg` or `png` is specified.
 
-Or you can enter the path plus the file name.
+> **remake** (Type: `flag` | Default: `False`)
 
-For example: `stuff/videos/cat.gif`.
+Re-render all frames from the input in order, skipping filters, deep-fry, and text overlays. Useful for changing `--width`, `--height`, `--delay`, or output format on an existing animation:
 
-The format is deduced by the extension (`gif`, `webm`, `mp4`, `jpg`, or `png`).
-
-`-o` is a shorter alias for this.
-
----
-
-> **words** (Type: str | Default: Empty)
-
-The words string to use.
-
-Lines are separated by `;`.
-
-Each line is a frame.
-
-Special words include `[random]` and `[repeat]`.
-
-As described in [Usage](#usage).
-
----
-
-> **wordfile** (Type: str | Default: None)
-
-File to use as the source of word lines.
-
-For example, a file can be like:
-
+```sh
+gifmaker --input /path/to/file.gif --output /tmp/out.gif --remake --width 500 --delay 300
 ```
+
+---
+
+### Words & Random Lists
+
+> **words** (Type: `str` | Default: `""`)
+
+Semicolon-separated lines to draw across frames. Supports all [Dynamic Text Directives](#dynamic-text-directives).
+
+> **wordfile** (Type: `str` | Default: `None`)
+
+Path to a UTF-8 text file with one frame line per line (blank lines produce empty frames). Takes precedence over `--words`:
+
+```text
 This is a line
 I am a [random]
 
@@ -347,527 +248,263 @@ This is a line after an empty line
 [empty]
 ```
 
-Then you can point to it like:
+> **separator** (Type: `str` | Default: `";"`)
 
-```shell
---wordfile "/path/to/words.txt"
+Line separator character for `--words` and `--randomlist`.
+
+> **fillwords** (Type: `flag` | Default: `False`)
+
+When there are more frames than word lines, keep repeating the last line on all remaining frames:
+
+```sh
+--words "First Line ; Last Line" --frames 5 --fillwords
 ```
 
-It will use word lines the same as with `--words`.
+> **fillgen** (Type: `flag` | Default: `False`)
 
----
+Re-evaluate the first word line template independently for every frame (useful with `[random]`, `[number]`, `[count]`, and `[date]`):
 
-> **fillwords** (Type: flag | Default: False)
-
-Fill the rest of the frames with the last word line.
-
-If there are no more lines to use, it will re-use the last line.
-
-For example:
-
-```shell
---words "First Line; Last Line" --frames 5 --fillwords
+```sh
+--words "[random] takes [count] at [date]" --fillgen --frames 5
 ```
 
-First frame says "First Line".
+> **randomlist** (Type: `str` | Default: `""`)
 
-Then it will use "Last Line" for the rest of the frames.
+Inline list of candidate words/phrases for `[random]` directives, separated by `--separator`:
 
----
-
-> **fillgen** (Type: flag | Default: False)
-
-If this is enabled, the first line of words will be generated  till the end of the frames.
-
-For example:
-
-```shell
-gifmaker --words "[random] takes [count] at [date]" --fillgen --frames 5
+```sh
+--randomlist "cat ; dog ; nice cow ; big horse"
 ```
 
----
+> **randomfile** (Type: `str` | Default: bundled `nouns.txt`)
 
-> **separator** (Type: str | Default: ";")
+Path to a text file with one random word or phrase per line. Used when `--randomlist` is not set.
 
-The character to use as the line separator in `words`.
+> **repeatrandom** (Type: `flag` | Default: `False`)
 
-This also affects `randomlist`.
-
----
-
-> **delay** (Type: int | Default: 700)
-
-The delay between frames. In milliseconds.
-
-A smaller `delay` = A faster animation.
+Allow random words to repeat immediately. By default, words are drawn without replacement until the pool is exhausted, then reshuffled.
 
 ---
 
-> **frames** (Type: int | Default: 3)
+### Timing, Frames & Sizing
 
-The amount of frames to use.
+> **delay** (Type: `str` | Default: `700`)
 
-This value has a higher priority than the other frame count methods.
+Delay between frames in milliseconds (smaller = faster). Also accepts duration units (`ms`, `s`, `m`, `h`) and relative `p`/`m` operators, e.g. `--delay 500`, `--delay 1.5s`, or `--delay m200`.
 
----
+> **frames** (Type: `int` | Default: auto / `3`)
 
-> **framelist** (Type: str | Default: Empty)
+Total number of frames to generate. Overrides other frame count sources. If omitted, frame count is inferred from `--framelist`, then `--words`, falling back to `3`.
 
-The specific list of frame indices to use.
+> **order** (Type: `str` | Default: `"random"`)
 
-The first frame starts at `0`.
+Frame extraction order:
+- `random` — Pick frames randomly from the source.
+- `normal` — Pick frames sequentially from frame `0`, looping back to the start if needed.
 
-For example `--framelist "2,5,2,0,3"`.
+> **framelist** (Type: `str` | Default: `""`)
 
-It will use those specific frames.
+Comma-separated 0-based frame indices to extract in exact order (e.g., `--framelist "2,5,2,0,3"`). Forces sequential playback of those frames and sets the animation length unless `--frames` is also provided.
 
-It also defines how long the animation is.
+> **frameopts** (Type: `str` | Default: `""`)
 
----
+Comma-separated pool of 0-based frame indices to pick from when `--order random` is active (e.g., `--frameopts 0,11,22`).
 
-> **frameopts** (Type: str | Default: Empty)
+> **width** (Type: `int` | Default: `None`)
 
-Define the pool of frame indices when picking randomly.
+Target frame width in pixels. Preserves aspect ratio automatically if `--height` is omitted.
 
-For example: `--frameopts 0,11,22`.
+> **height** (Type: `int` | Default: `None`)
 
----
+Target frame height in pixels. Preserves aspect ratio automatically if `--width` is omitted.
 
-> **left** (Type: int | Default: None)
+> **nogrow** (Type: `flag` | Default: `False`)
 
-Padding from the left edge to position the text.
-
----
-
-> **right** (Type: int | Default: None)
-
-Padding from the right edge to position the text.
+Prevent upscaling when `--width` or `--height` exceeds the original frame dimensions.
 
 ---
 
-> **top** (Type: int | Default: None)
+### Text Positioning
 
-Padding from the top edge to position the text.
+> **left** / **right** / **top** / **bottom** (Type: `int` | Default: `None`)
 
----
-
-> **bottom** (Type: int | Default: None)
-
-Padding from the bottom edge to position the text.
+Pixel offset from the corresponding edge (`left` or `right` for horizontal placement; `top` or `bottom` for vertical placement).
+- If neither edge on an axis is set, the text is centered on that axis.
+- **Negative values** offset from the **center** instead of the edge: e.g., `--top -100` shifts up 100px from center, and `--right -100` shifts right 100px from center.
 
 ---
 
-You only need to set `left` or `right`, not both.
+### Typography, Box & Colors
 
-You only need to set `top` or `bottom`, not both.
+> **font** (Type: `str` | Default: `"sans"`)
 
-If those are not set then the text is placed at the center.
+Font family for text overlays:
+- Built-in: `sans`, `serif`, `mono`, `bold`, `italic`, `cursive`, `comic`, `nova`
+- Dynamic: `random` (one random font for all frames), `random2` (a random font per frame)
+- Custom: path to a `.ttf` or `.otf` font file
 
-If any of those is set to a negative value like `-100`, it will apply it from the center.
+> **fontsize** (Type: `int` | Default: `60`)
 
-For example: `--top -100` would pull it a bit to the top from the center.
+Font size in points. Supports relative `p`/`m` operators.
 
-And `--right -100` would pull it a bit to the right from the center.
+> **fontcolor** (Type: `str` | Default: `"255,255,255"`)
 
----
+Text color. See [Colors](#colors).
 
-> **width** (Type: int | Default: None)
+> **bgcolor** (Type: `str` | Default: `None`)
 
-Fixed width of every frame.
+Draw a semi-transparent background rectangle behind the text with this color. See [Colors](#colors).
 
-If the height is not defined it will use an automatic one.
+> **opacity** (Type: `float` | Default: `0.66`)
 
----
+Opacity of the background rectangle (`0.0` = transparent, `1.0` = opaque). Supports relative `p`/`m` operators.
 
-> **height** (Type: int | Default: None)
+> **padding** (Type: `int` | Default: `20`)
 
-Fixed height of every frame.
+Padding in pixels around the text inside the background/outline box. Supports relative `p`/`m` operators.
 
-If the width is not defined it will use an automatic one.
+> **radius** (Type: `int` | Default: `0`)
 
----
+Corner border radius in pixels for the background rectangle. Supports relative `p`/`m` operators.
 
-> **nogrow** (Type: flag | Default: False)
+> **outline** (Type: `str` | Default: `None`)
 
-If this is enabled, the frames won't be resized if they'd be bigger than the original.
+Draw a rectangular border around the padded text box in this color. See [Colors](#colors).
 
-For instance, if the original has a width of `500` and you set `--width 600`.
+> **outlinewidth** (Type: `int` | Default: `2`)
 
-It's a way to limit the values of `--width` and `--height`.
+Thickness of the box outline in pixels (rounded up to an even number if odd). Supports relative `p`/`m` operators.
 
----
+> **no-outline-top** / **no-outline-bottom** / **no-outline-left** / **no-outline-right** (Type: `flag` | Default: `False`)
 
-> **format** (Type: str | Default: "gif")
+Omit individual sides of the box outline.
 
-The format of the output file. Either `gif`, `webm`, `mp4`, `jpg`, or `png`.
+> **align** (Type: `str` | Default: `"center"`)
 
-This is only used when the output is not a direct file path.
+Horizontal alignment for multi-line text: `left`, `center`, or `right`.
 
-For instance, if the output ends with `cat.gif` it will use `gif`.
+> **wrap** (Type: `int` | Default: `35`)
 
-If the output is a directory it will use a random name with the appropriate format.
+Maximum character width before wrapping a line onto a new line. Supports relative `p`/`m` operators.
 
----
+> **nowrap** (Type: `flag` | Default: `False`)
 
-> **order** (Type: str | Default: "random")
+Disable automatic line wrapping.
 
-The order used to extract the frames.
+> **descender** (Type: `flag` | Default: `False`)
 
-Either `random` or `normal`.
+Include font descender height in the bottom text box padding so letters like `y`, `g`, and `p` are fully covered by `--bgcolor` or `--outline`. Disabled by default for consistent vertical alignment.
 
-`random` picks frames randomly.
+> **word-color-mode** (Type: `str` | Default: `"normal"`)
 
-`normal` picks frames in order starting from the first one.
-
-`normal` loops back to the first frame if needed.
-
----
-
-> **font** (Type: str | Default "sans")
-
-The font to use for the text.
-
-Either: `sans`, `serif`, `mono`, `bold`, `italic`, `cursive`, `comic`, or `nova`.
-
-There is also `random` and `random2`.
-
-First one is a random font, the other one is a random font on each frame.
-
-You can also specify a path to a `ttf` file.
+Controls per-frame random color updates when consecutive frames share identical text:
+- `normal` — Reuses the previous frame's colors whenever the text hasn't changed (less visually jarring when using `[repeat]` or `[xN]`).
+- `random` — Re-rolls dynamic colors (`light2`, `dark2`, `lightfont2`, `darkfont2`) on every frame regardless of repeated text.
 
 ---
 
-> **fontsize** (Type: int | Default: 60)
+### Filters & Effects
 
-The size of the text.
+> **filter** (Type: `str` | Default: `"none"`)
 
----
+Visual filter applied to frames:
+- Hue shifts: `hue1` through `hue8`
+- Hue pools: `anyhue` (one random hue for all frames), `anyhue2` (random hue per frame)
+- Other effects: `gray` (or `grey`), `blur`, `invert`, `none`
+- Random pools: `random` (one random filter for all frames), `random2` (random filter per frame)
 
-> **fontcolor** (Type: str | Default: "255,255,255")
+> **filterlist** (Type: `str` | Default: `""`)
 
-The color of the text.
+Comma-separated list of filters to apply sequentially per frame (e.g., `--filterlist "hue1,gray,blur"`).
 
-This is a [color](#colors).
+> **filteropts** (Type: `str` | Default: `""`)
 
----
+Comma-separated pool of allowed filters when `--filter` is `random` or `random2` (e.g., `--filteropts hue1,hue2,hue3,gray`).
 
-> **bgcolor** (Type: str | Default: None)
+> **repeatfilter** (Type: `flag` | Default: `False`)
 
-Add a background rectangle below the text.
+Allow random filters to repeat back-to-back instead of cycling without replacement.
 
-This is a [color](#colors).
+> **deepfry** (Type: `flag` | Default: `False`)
 
----
-
-> **opacity** (Type: float | Default: 0.66)
-
-From `0` to `1`.
-
-The opacity level of the background rectangle.
-
-The closer it is to `0` the more transparent it is.
+Apply heavy JPEG compression (quality `3`) to every frame for a crunchy, distorted look.
 
 ---
 
-> **padding** (Type: int | Default: 20)
+### Seeding & Reproducibility
 
-The padding of the background rectangle.
+> **seed** / **frameseed** / **wordseed** / **filterseed** / **colorseed** (Type: `int` | Default: `None`)
 
-This gives some spacing around the text.
-
----
-
-> **radius** (Type: int | Default: 0)
-
-The border radius of the background rectangle.
-
-This is to give the rectangle rounded corners.
+Seed the random number generators to reproduce results:
+- `frameseed` — Frame selection
+- `wordseed` — Random words and ranged numbers
+- `filterseed` — Filter selection
+- `colorseed` — Random colors
+- `seed` — Fallback seed used by any generator whose specific seed is not set
 
 ---
 
-> **outline** (Type: str | Default: None)
+### Scripting & Diagnostics
 
-Add an outline around the text.
+> **script** (Type: `str` | Default: `None`)
 
-In case you want to give the text more contrast.
+Path to a TOML file specifying arguments. See [Scripts](#scripts).
 
-This is a [color](#colors).
+> **verbose** (Type: `flag` | Default: `False`)
 
----
+Print per-stage execution timings and total frame count to `stderr`.
 
-> **outlinewidth** (Type: int | Default: 2)
+> **arguments** (Type: `flag` | Default: `False`)
 
-Width of the outline. It must be a number divisible by 2.
+Print a JSON description of all CLI arguments and their defaults to `stdout` and exit.
 
-If it's not divisible by 2 it will pick the next number automatically.
+> **version** (Type: `flag`)
 
----
-
-> **no-outline-top** (Type: flag | Default: False)
-
-> **no-outline-bottom** (Type: flag | Default: False)
-
-> **no-outline-left** (Type: flag | Default: False)
-
-> **no-outline-right** (Type: flag | Default: False)
-
-Don't show specific lines from the outline.
+Print the program name and version and exit.
 
 ---
 
-> **align** (Type: str | Default: "center")
+### Relative Numeric Operators (`p` and `m`)
 
-How to align the center when there are multiple lines.
+Numeric arguments that support relative adjustment (`fontsize`, `delay`, `opacity`, `padding`, `radius`, `outlinewidth`, and `wrap`) accept `p` (plus) and `m` (minus) prefixes relative to their default value.
 
-Either `left`, `center`, or `right`.
+For example, since `fontsize` defaults to `60`:
+- `--fontsize p10` -> `70`
+- `--fontsize m10` -> `50`
 
----
-
-> **wrap** (Type: int | Default: 35)
-
-Split lines if they exceed this char length.
-
-It creates new lines. Makes text bigger vertically.
+On `--delay` (default `700`), this also combines with duration units: `--delay p100` -> `800`, `--delay p1s` -> `1700`.
 
 ---
 
-> **nowrap** (Type: flag | Default: False)
+## Colors <a name="colors"></a>
 
-Don't wrap the lines of words.
+Arguments that accept a color (`--fontcolor`, `--bgcolor`, `--outline`) support:
 
----
-
-> **randomlist** (Type: str | Default: Empty)
-
-Random words are selected from this list.
-
-If the list is empty it will be filled with a long list of nouns.
-
-You can specify the words to consider, separated by semicolons.
-
-For example: `--randomlist "cat ; dog ; nice cow ; big horse"`.
+- **RGB triplets**: Three comma-separated values from `0` to `255` (e.g., `0,0,0` for black, `255,80,44`).
+- **CSS color names**: Standard named colors via `webcolors` (e.g., `red`, `green`, `black`, `gold`).
+- **Random tones**:
+  - `light` / `dark` — Pick a random light or dark color once for all frames.
+  - `light2` / `dark2` — Pick a random light or dark color on each frame.
+- **Font-relative colors** (for `--bgcolor` and `--outline`):
+  - `font` — Match the current frame's font color.
+  - `lightfont` / `darkfont` — Pick a light or dark contrasting shade derived from the font color (e.g., light red -> dark reddish).
+  - `lightfont2` / `darkfont2` — Same, recalculated on each frame.
 
 ---
 
-> **randomfile** (Type: str | Default: List of nouns)
-
-Path to a text file with the random words to use.
-
-This is a simple text file with each word or phrase in its own line.
-
-For example:
-
-```
-dog
-a cow
-horse
-```
-
-Then you point to it: `--randomfile "/path/to/animals.txt"`.
+<img src="media/more.gif" alt="More Information">
 
 ---
 
-> **repeatrandom** (Type: flag | Default: False)
-
-If this is enabled, random words can be repeated at any time.
-
-Else it will cycle through them randomly without repetitions.
-
----
-
-> **loop** (Type: int | Default 0)
-
-How to loop gif renders.
-
-`-1` = No loop
-
-`0` = Infinite loop
-
-`1 or more` = Specific number of loops
-
----
-
-> **filter** (Type: str | Default: "none")
-
-A color filter that is applied to each frame.
-
-The filters are: `hue1`, `hue2` .. up to `hue8`, and `anyhue`, `anyhue2`.
-
-And also: `gray`, `blur`, `invert`, `random`, `random2`, `none`.
-
-`random` picks a random filter for all frames.
-
-`random2` picks a random filter on every frame.
-
-`anyhue` is like `random` but limited to the hue effects.
-
-`anyhue2` is like `random2` but is limited to the hue effects.
-
----
-
-> **filteropts** (Type: str | Default: Empty)
-
-This defines the pool of available filters to pick randomly.
-
-This applies when `filter` is `random` or `random2`.
-
-For example: `--filteropts hue1,hue2,hue3,gray`.
-
----
-
-> **repeatfilter** (Type: flag | Default: False)
-
-If this is enabled, random filters can be repeated at any time.
-
-Else it will cycle through them randomly without repetitions.
-
----
-
-> **remake** (Type: flag | Default: False)
-
-Use this if you only want to re-render the frames.
-
-It re-uses all the frames, resizes, and renders again.
-
-It doesn't do the rest of the operations.
-
-For example: `--input /path/to/file.gif --remake --width 500 --delay 300`.
-
-For instance, you can use this to change the `width` or `delay` of a rendered file.
-
----
-
-> **descender** (Type: flag | Default: False)
-
-If enabled, the descender height will add extra space to the bottom of text.
-
-This is relevant when adding a background or an outline.
-
-This means words like `Ayyy` get covered completely, top of `A` and bottom of `y`.
-
-The default is to ignore the descender to ensure consistent placement of text.
-
----
-
-> **seed** (Type: int | Default: None)
-
-> **frameseed** (Type: int | Default: None)
-
-> **wordseed** (Type: int | Default: None)
-
-> **filterseed** (Type: int | Default: None)
-
-> **colorseed** (Type: int | Default: None)
-
-The random component can be seeded.
-
-This means that if you give it a value, it will always act the same.
-
-This can be useful if you want to replicate results.
-
-There are multiple random generators:
-
-One takes care of picking frames and is controlled by `frameseed`.
-
-One takes care of picking words and numbers and is controlled by `wordseed`.
-
-One takes care of picking filters and is controlled by `filterseed`.
-
-One takes care of picking colors and is controlled by `colorseed`.
-
-If those are not defined, then it will assign the generic `seed` (if defined).
-
-If no seed is defined then it won't use seeds and be truly random (the default).
-
----
-
-> **deepfry** (Type: flag | Default: False)
-
-Apply heavy `jpeg` compression to all frames.
-
-Use to distort the result for whatever reason.
-
----
-
-> **word-color-mode** (Type: str | Default: "normal")
-
-Either `normal` or `random`.
-
-In `normal` it will avoid fetching random colors on the same lines.
-
-For instance if the words are `First line [x2] ; Second line [x2]`.
-
-And the colors are set to `--fontcolor light2 --bgcolor darkfont2`.
-
-It will use the same colors for the first 2 frames, and then other colors for the rest.
-
-Instead of picking random colors on each frame.
-
-This is to avoid the text being too aggresive visually.
-
-This can be disabled with `random`, which will fetch random colors on each frame.
-
----
-
-If a number argument has a default you can use `p` and `m` operators.
-
-`p` means `plus` while `m` means `minus`.
-
-For example, since `fontsize` has a default of `20`.
-
-You can do `--fontsize p1` or `--fontsize m1`.
-
-To get `21` or `19`.
-
----
-
-### Colors <a name="colors"></a>
-
-Some arguments use the color format.
-
-This can be 3 numbers from `0` to `255`, separated by commas.
-
-It uses the `RGB` format.
-
-`0,0,0` would be black, for instance.
-
-The value can also be `light` or `dark`.
-
-These will get a random light or dark color.
-
-The value can also be `light2` or `dark2`.
-
-These will get a random light or dark color on each frame.
-
-Names are also supported, like `green`, `black`, `red`.
-
-It can also be `font` to use the same color as the font.
-
-It can also be `lightfont` and `darkfont`.
-
-These pick contrasts based on the current font color.
-
-For example if the font color is light red, the contrast would be dark redish.
-
-`lightfont2` and `darkfont2` do the same but on each frame.
-
----
-
-<img src="media/more.gif">
-
----
-
-## More Information<a name="more"></a>
+## More Information <a name="more"></a>
 
 ### Scripts
 
-You can make `TOML` files that define the arguments to use.
-
-Provide the path of a script like this: `--script "/path/to/script.toml"`.
-
-For example, a script can look like this:
+Save reusable argument presets as TOML files and load them with `--script "/path/to/script.toml"`:
 
 ```toml
+input = "media/video.webm"
+output = "/tmp/gifmaker_test.gif"
 words = "Disregard [Random] ; [repeat] ; Acquire [Random] ; [repeat] ;"
 fontcolor = "44,80,200"
 fontsize = 80
@@ -876,97 +513,81 @@ bottom = 0
 right = 0
 ```
 
----
+> **Note:** CLI flags passed alongside `--script` override keys defined in the TOML file.
 
-### Functions
+### Shell Functions
 
-You can write shell functions to make things faster by using templates.
+You can wrap common templates in shell functions. For example, in `~/.config/fish/config.fish`:
 
-For example here's a `fish` function:
-
-```js
+```fish
 function funstuff
-	gifmaker \
-	--input /path/to/some/file.png --words "$argv is [Random] [x5]" \
-	--bgcolor random_dark2 --fontcolor random_light2 \
-	--top 0 --fontsize 22 --filter random2 --width 600
+    gifmaker \
+        --input /path/to/some/file.png \
+        --output /tmp/gifmaker \
+        --words "$argv is [Random] [x5]" \
+        --bgcolor dark2 --fontcolor light2 \
+        --top 0 --fontsize 22 --filter random2 --width 600
 end
 ```
 
-This is added in `~/.config/fish/config.fish`.
+Reload your config and run it:
 
-Source the config after adding the function:
-
-```shell
+```sh
 source ~/.config/fish/config.fish
+funstuff Grog
 ```
 
-Then you can run: `funstuff Grog`.
+This generates 5 frames of `Grog is [Random]` using the configured layout, colors, and filters.
 
-In this case it will do `Grogg is [Random]` 5 times.
+### Python Integration
 
-Using all the other arguments that are specific to look good on that image.
-
----
-
-### Python
-
-You might want to interface through another Python program.
-
-Here's some snippets that might help:
+To invoke `gifmaker` from another Python program (using `create_subprocess_exec` to avoid shell-quoting issues):
 
 ```python
 import asyncio
 from pathlib import Path
 
-# Arguments shared by all functions
-gifmaker_common = [
-    "/usr/bin/gifmaker",
-    "--width", 350,
+GIFMAKER_COMMON = [
+    "gifmaker",
+    "--width", "350",
     "--output", "/tmp/gifmaker",
     "--nogrow",
 ]
 
-# Add quotes around everything and join
-def join_command(command):
-    return " ".join(f'"{arg}"' for arg in command)
 
-# Get the command list and turn it into a string
-def gifmaker_command(args):
-    command = gifmaker_common.copy()
-    command.extend(args)
-    return join_command(command)
-
-# You can have multiple functions like this
-def generate_something(who):
-	command = gifmaker_command([
-		"--input", get_path("describe.jpg"),
-		"--words", f"{who} is\\n[Random] [x5]",
-		"--filter", "anyhue2",
-		"--opacity", 0.8,
-		"--fontsize", 66,
-		"--delay", 700,
-		"--padding", 50,
-		"--fontcolor", "light2",
-		"--bgcolor", "black",
-	])
-
-	run_gifmaker(command)
-
-# This is an async example
-async def run_gifmaker(command):
-    process = await asyncio.create_subprocess_shell(
-        command,
+async def run_gifmaker(args: list[str]) -> Path | None:
+    command = [*GIFMAKER_COMMON, *args]
+    process = await asyncio.create_subprocess_exec(
+        *command,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
-        shell=True,
     )
 
     stdout, stderr = await process.communicate()
 
     if process.returncode != 0:
-        print(f"Error: {stderr.decode()}")
-        return
+        print(f"Error: {stderr.decode().strip()}")
+        return None
 
-    await upload(Path(stdout.decode().strip()))
+    return Path(stdout.decode().strip())
+
+
+async def generate_something(who: str, input_path: Path) -> Path | None:
+    return await run_gifmaker([
+        "--input", str(input_path),
+        "--words", f"{who} is\\n[Random] [x5]",
+        "--filter", "anyhue2",
+        "--opacity", "0.8",
+        "--fontsize", "66",
+        "--delay", "700",
+        "--padding", "50",
+        "--fontcolor", "light2",
+        "--bgcolor", "black",
+    ])
 ```
+
+---
+
+## License <a name="license"></a>
+
+Licensed under the [GNU General Public License v2.0](LICENSE).

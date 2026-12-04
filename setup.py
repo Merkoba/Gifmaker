@@ -17,6 +17,7 @@ package_data[program] = ["fonts/*.ttf", "*.txt", "*.json"]
 setup(
     name = title,
     version = version,
+    python_requires=">=3.11",
     install_requires=requirements,
     packages = find_packages(where="."),
     package_dir = {"": "."},

@@ -4,7 +4,6 @@ from .argparser import ArgParser
 
 # Standard
 import json
-import codecs
 import textwrap
 import random
 from argparse import Namespace
@@ -97,12 +96,13 @@ class Configuration:
         random_words: Union[random.Random, None] = None
         random_filters: Union[random.Random, None] = None
         random_colors: Union[random.Random, None] = None
+        random_fonts: Union[random.Random, None] = None
 
         # Last word printed
         last_words = ""
 
-        # Last colors used
-        last_colors: List[Tuple[int, int, int]] = []
+        # Last colors used (fontcolor, bgcolor, outline)
+        last_colors: List[Union[Tuple[int, int, int], None]] = []
 
         # Response string
         response = ""
@@ -116,7 +116,7 @@ class Configuration:
 
         # Argument definitions
         arguments: Dict[str, Any] = {
-            "input": {"type": str, "help": "Path to a video or image file. Separated by commas"},
+            "input": {"type": str, "help": "Path to a video or image file"},
             "words": {"type": str, "help": "Lines of words to use on the frames"},
             "wordfile": {"type": str, "help": "Path of file with word lines"},
             "delay": {"type": str, "help": "The delay in ms between frames"},
@@ -140,7 +140,7 @@ class Configuration:
             "opacity": {"type": str, "help": "The opacity of the background rectangle"},
             "padding": {"type": str, "help": "The padding of the background rectangle"},
             "radius": {"type": str, "help": "The border radius of the background"},
-            "align": {"type": str, "choices": ["left", "center", "right"], "help": "How to align the center when there are multiple lines"},
+            "align": {"type": str, "choices": ["left", "center", "right"], "help": "How to align the text when there are multiple lines"},
             "randomlist": {"type": str, "help": "List of words to consider for random words"},
             "randomfile": {"type": str, "help": "Path to a list of words to consider for random words"},
             "script": {"type": str, "help": "Path to a TOML file that defines the arguments to use"},
@@ -188,11 +188,15 @@ class Configuration:
         v_title = self.Internal.manifest["title"]
         v_version = self.Internal.manifest["version"]
         v_info = f"{v_title} {v_version}"
+        argdefs = dict(self.Internal.arguments)
 
-        self.Internal.arguments["version"] = {"action": "version",
-                                              "help": "Check the version of the program", "version": v_info}
+        argdefs["version"] = {
+            "action": "version",
+            "help": "Check the version of the program",
+            "version": v_info,
+        }
 
-        ap = ArgParser(self.Internal.manifest["title"], self.Internal.arguments, self.Internal.aliases, self)
+        ap = ArgParser(self.Internal.manifest["title"], argdefs, self.Internal.aliases, self)
 
         # ---
 
@@ -216,7 +220,7 @@ class Configuration:
 
         ap.number("fontsize", int)
         ap.number("delay", int, duration=True)
-        ap.number("opacity", float, allow_zero=True)
+        ap.number("opacity", float, allow_zero=True, max_value=1.0)
         ap.number("padding", int, allow_zero=True)
         ap.number("radius", int, allow_zero=True)
         ap.number("outlinewidth", int)
@@ -275,6 +279,10 @@ class Configuration:
             utils.exit("Input file does not exist")
             return
 
+        if (self.frames is not None) and (self.frames <= 0):
+            utils.exit("Value for 'frames' is too low")
+            return
+
         if self.wordfile:
             if not self.wordfile.exists() or not self.wordfile.is_file():
                 utils.exit("Word file does not exist")
@@ -290,11 +298,8 @@ class Configuration:
         assert isinstance(self.randomfile, Path)
 
         if not self.randomfile.exists() or not self.randomfile.is_file():
-            utils.exit("Word file does not exist")
+            utils.exit("Random file does not exist")
             return
-
-        if not self.nowrap:
-            self.wrap_text("words")
 
         if self.vertical or self.horizontal:
             if self.format not in ["jpg", "png"]:
@@ -302,19 +307,22 @@ class Configuration:
 
         self.set_random()
 
+    def wrap_line(self, line: str) -> str:
+        # Wrap each explicit sub-line while preserving existing newlines
+        if self.nowrap or (not line):
+            return line
+
+        sublines = line.split("\n")
+        wrapped = [textwrap.fill(x, self.wrap) for x in sublines]
+        return "\n".join(wrapped)
+
     def wrap_text(self, attr: str) -> None:
         lines = getattr(self, attr)
 
         if not lines:
             return
 
-        new_lines = []
-
-        for line in lines:
-            lines = line.split("\n")
-            wrapped = [textwrap.fill(x, self.wrap) for x in lines]
-            new_lines.append("\n".join(wrapped))
-
+        new_lines = [self.wrap_line(line) for line in lines]
         setattr(self, attr, new_lines)
 
     def check_script(self, args: Namespace) -> None:
@@ -324,9 +332,12 @@ class Configuration:
         data = utils.read_toml(Path(self.script))
 
         if data:
-            for key in data:
+            for key, value in data.items():
                 k = ArgParser.dash_to_under(key)
-                setattr(args, k, data[key])
+
+                # Only apply TOML values when the user did not override them on the CLI
+                if getattr(args, k, None) is None:
+                    setattr(args, k, value)
 
     def read_wordfile(self) -> None:
         if self.wordfile:
@@ -406,6 +417,7 @@ class Configuration:
         set_rng("wordseed", "random_words")
         set_rng("filterseed", "random_filters")
         set_rng("colorseed", "random_colors")
+        self.Internal.random_fonts = random.Random(self.seed) if (self.seed is not None) else random.Random()
 
     def get_font(self) -> ImageFont.FreeTypeFont:
         fonts = {
@@ -420,7 +432,10 @@ class Configuration:
         }
 
         def random_font() -> str:
-            return random.choice(list(fonts.keys()))
+            rng = self.Internal.random_fonts or random
+            return rng.choice(list(fonts.keys()))
+
+        font_lower = self.font.lower()
 
         if self.font == "random":
             font = random_font()
@@ -429,7 +444,7 @@ class Configuration:
         elif self.font == "random2":
             font = random_font()
             font_file = fonts[font]
-        elif ".ttf" in self.font:
+        elif font_lower.endswith((".ttf", ".otf")):
             font_file = str(ArgParser.resolve_path(Path(self.font)))
         elif self.font in fonts:
             font_file = fonts[self.font]
@@ -449,8 +464,10 @@ class Configuration:
         }
 
         for key in new_dict:
-            if hasattr(self, key):
-                new_dict[key]["value"] = getattr(self, key)
+            attr = ArgParser.dash_to_under(key)
+
+            if hasattr(self, attr):
+                new_dict[key]["value"] = getattr(self, attr)
 
         return json.dumps(new_dict)
 

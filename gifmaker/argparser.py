@@ -10,10 +10,11 @@ class ArgParser:
     # Generic class to get arguments from the terminal
     def __init__(self, title: str, argdefs: Dict[str, Any], aliases: Dict[str, List[str]], obj: Any):
         parser = argparse.ArgumentParser(description=title)
-        argdefs["string_arg"] = {"nargs": "*"}
+        defs = dict(argdefs)
+        defs["string_arg"] = {"nargs": "*"}
 
-        for key in argdefs:
-            item = argdefs[key]
+        for key in defs:
+            item = defs[key]
 
             if key == "string_arg":
                 names = [key]
@@ -22,7 +23,7 @@ class ArgParser:
 
                 # Add -- and - formats
                 names = [f"--{name}", f"-{name}"]
-                name2 = key.replace("-", "")
+                name2 = name.replace("-", "")
 
                 # Check without dashes
                 if name2 != name:
@@ -31,8 +32,16 @@ class ArgParser:
             if key in aliases:
                 names += aliases[key]
 
-            tail = {key: value for key,
-                    value in item.items() if value is not None}
+            tail = {
+                k: value
+                for k, value in item.items()
+                if value is not None
+            }
+
+            # Leave store_true flags as None when omitted so TOML scripts don't clobber CLI overrides
+            if tail.get("action") == "store_true" and "default" not in tail:
+                tail["default"] = None
+
             parser.add_argument(*names, **tail)
 
         self.args = parser.parse_args()
@@ -58,16 +67,27 @@ class ArgParser:
     def commas(self, attr: str, vtype: Any, allow_string: bool = False, is_tuple: bool = False) -> None:
         value = getattr(self.args, attr)
 
-        if value is not None:
-            if ("," in value) or (not allow_string):
-                lst = self.get_list(attr, value, vtype, ",")
+        if value is None:
+            return
 
-                if is_tuple:
-                    self.set(attr, tuple(lst))
-                else:
-                    self.set(attr, lst)
+        if isinstance(value, (list, tuple)):
+            try:
+                lst = [vtype(item) for item in value]
+            except BaseException:
+                sys.exit(f"Failed to parse '--{attr}'")
+
+            self.set(attr, tuple(lst) if is_tuple else lst)
+            return
+
+        if ("," in value) or (not allow_string):
+            lst = self.get_list(attr, value, vtype, ",")
+
+            if is_tuple:
+                self.set(attr, tuple(lst))
             else:
-                self.set(attr, value)
+                self.set(attr, lst)
+        else:
+            self.set(attr, value)
 
     def path(self, attr: str) -> None:
         value = getattr(self.args, attr)
@@ -76,14 +96,21 @@ class ArgParser:
             self.set(attr, ArgParser.resolve_path(value))
 
     # Allow p1 and m1 formats
-    def number(self, attr: str, vtype: Any, allow_zero: bool = False, duration: bool = False) -> None:
+    def number(
+        self,
+        attr: str,
+        vtype: Any,
+        allow_zero: bool = False,
+        duration: bool = False,
+        max_value: Union[float, int, None] = None,
+    ) -> None:
         value = getattr(self.args, attr)
 
         if value is None:
             return
 
         value = str(value)
-        num = value
+        num: Any = value
         op = ""
 
         if value.startswith("p") or value.startswith("m"):
@@ -115,6 +142,9 @@ class ArgParser:
                 sys.exit(err)
         elif num < 0:
             sys.exit(err)
+
+        if (max_value is not None) and (num > max_value):
+            sys.exit(f"Value for '{attr}' is too high")
 
         self.set(attr, num)
 
